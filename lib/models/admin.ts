@@ -1,4 +1,4 @@
-import { prepare, execute } from '../db';
+import { querySql, executeSql, getDbConfig } from '../db-http';
 import bcrypt from 'bcrypt';
 
 export interface Admin {
@@ -20,40 +20,26 @@ function rowToAdmin(row: Record<string, unknown>): Admin {
 }
 
 export const AdminModel = {
-  createTable: async () => {
-    await execute(`
-      CREATE TABLE IF NOT EXISTS admins (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        email TEXT NOT NULL UNIQUE,
-        password_hash TEXT NOT NULL,
-        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-        last_login_at DATETIME
-      )
-    `);
-  },
-
   findByEmail: async (email: string): Promise<Admin | null> => {
-    const stmt = prepare('SELECT * FROM admins WHERE email = ?');
-    const row = await stmt.get(email) as Record<string, unknown> | null;
-    return row ? rowToAdmin(row) : null;
+    const { url, authToken } = getDbConfig();
+    const rows = await querySql(url, authToken, 'SELECT * FROM admins WHERE email = ?', [email]);
+    return rows.length > 0 ? rowToAdmin(rows[0] as Record<string, unknown>) : null;
   },
 
   findById: async (id: number): Promise<Admin | null> => {
-    const stmt = prepare('SELECT * FROM admins WHERE id = ?');
-    const row = await stmt.get(id) as Record<string, unknown> | null;
-    return row ? rowToAdmin(row) : null;
+    const { url, authToken } = getDbConfig();
+    const rows = await querySql(url, authToken, 'SELECT * FROM admins WHERE id = ?', [id]);
+    return rows.length > 0 ? rowToAdmin(rows[0] as Record<string, unknown>) : null;
   },
 
-  create: async (email: string, password: string): Promise<Admin> => {
+  create: async (email: string, password: string): Promise<Admin | null> => {
+    const { url, authToken } = getDbConfig();
     const saltRounds = parseInt(process.env.BCRYPT_SALT_ROUNDS || '10', 10);
     const passwordHash = await bcrypt.hash(password, saltRounds);
 
-    const stmt = prepare(`
-      INSERT INTO admins (email, password_hash)
-      VALUES (?, ?)
-    `);
-    const result = await stmt.run(email, passwordHash);
-    return AdminModel.findById(result.lastInsertRowid) as Promise<Admin>;
+    await executeSql(url, authToken, 'INSERT INTO admins (email, password_hash) VALUES (?, ?)', [email, passwordHash]);
+    const rows = await querySql(url, authToken, 'SELECT * FROM admins WHERE email = ?', [email]);
+    return rows.length > 0 ? rowToAdmin(rows[0] as Record<string, unknown>) : null;
   },
 
   verifyPassword: async (admin: Admin, password: string): Promise<boolean> => {
@@ -61,10 +47,9 @@ export const AdminModel = {
   },
 
   updateLastLogin: async (id: number): Promise<{ changes: number }> => {
-    const stmt = prepare(`
-      UPDATE admins SET last_login_at = CURRENT_TIMESTAMP WHERE id = ?
-    `);
-    return stmt.run(id);
+    const { url, authToken } = getDbConfig();
+    await executeSql(url, authToken, 'UPDATE admins SET last_login_at = CURRENT_TIMESTAMP WHERE id = ?', [id]);
+    return { changes: 1 };
   },
 };
 
