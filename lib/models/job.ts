@@ -180,6 +180,12 @@ export const JobModel = {
     return row ? rowToJob(row) : null;
   },
 
+  findByApplicationUrl: async (applicationUrl: string): Promise<Job | null> => {
+    const stmt = prepare('SELECT * FROM jobs WHERE application_url = ?');
+    const row = await stmt.get(applicationUrl) as Record<string, unknown> | null;
+    return row ? rowToJob(row) : null;
+  },
+
   findUnverified: async (): Promise<Job[]> => {
     const stmt = prepare(`
       SELECT * FROM jobs
