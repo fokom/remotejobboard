@@ -1,12 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { AdminModel } from '@/lib/models/admin';
-import { createToken, setTokenCookie } from '@/lib/auth';
+import { createToken, setTokenCookie, clearTokenCookie } from '@/lib/auth';
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { email, password } = body;
+    const { email, password, action } = body;
 
+    // Logout
+    if (action === 'logout') {
+      clearTokenCookie();
+      return NextResponse.json({ success: true });
+    }
+
+    // Login
     if (!email || !password) {
       return NextResponse.json({ error: 'Email and password required' }, { status: 400 });
     }
@@ -40,7 +47,7 @@ export async function POST(request: NextRequest) {
       },
     });
   } catch (error) {
-    console.error('Login error:', error);
-    return NextResponse.json({ error: 'Login failed' }, { status: 500 });
+    console.error('Auth error:', error);
+    return NextResponse.json({ error: 'Auth failed' }, { status: 500 });
   }
 }

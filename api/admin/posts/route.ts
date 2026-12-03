@@ -37,8 +37,67 @@ export async function POST(request: NextRequest) {
   if (auth instanceof NextResponse) return auth;
 
   const body = await request.json();
-  const { title, content, excerpt, featured_image, status } = body;
+  const { action, ids, title, content, excerpt, featured_image, status } = body;
 
+  // Bulk actions
+  if (action && Array.isArray(ids) && ids.length) {
+    let result;
+    let auditAction: string;
+    let auditDetails: string;
+
+    switch (action) {
+      case 'bulk-publish':
+        result = { published: 0 };
+        for (const id of ids) {
+          const post = await PostModel.findById(id);
+          if (post && post.status === 'draft') {
+            await PostModel.publish(id);
+            result.published++;
+          }
+        }
+        auditAction = 'bulk_publish';
+        auditDetails = `Bulk published ${result.published} posts`;
+        break;
+      case 'bulk-unpublish':
+        result = { unpublished: 0 };
+        for (const id of ids) {
+          const post = await PostModel.findById(id);
+          if (post && post.status === 'published') {
+            await PostModel.unpublish(id);
+            result.unpublished++;
+          }
+        }
+        auditAction = 'bulk_unpublish';
+        auditDetails = `Bulk unpublished ${result.unpublished} posts`;
+        break;
+      case 'bulk-delete':
+        result = { deleted: 0 };
+        for (const id of ids) {
+          const post = await PostModel.findById(id);
+          if (post) {
+            await PostModel.delete(id);
+            result.deleted++;
+          }
+        }
+        auditAction = 'bulk_delete';
+        auditDetails = `Bulk deleted ${result.deleted} posts`;
+        break;
+      default:
+        return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
+    }
+
+    await AuditLogModel.create({
+      adminId: auth.admin.adminId,
+      action: auditAction,
+      targetType: 'post',
+      targetId: 0,
+      details: auditDetails,
+    });
+
+    return NextResponse.json(result);
+  }
+
+  // Create new post
   if (!title || !content) {
     return NextResponse.json({ error: 'Title and content are required' }, { status: 400 });
   }
