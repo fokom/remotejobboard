@@ -1,0 +1,98 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { PostModel } from '@/lib/models/post';
+import { adminAuthMiddleware } from '@/api/admin/_middleware';
+import { AuditLogModel } from '@/lib/models/audit-log';
+
+export async function GET(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const auth = await adminAuthMiddleware(request);
+  if (auth instanceof NextResponse) return auth;
+
+  const { id } = await params;
+  const postId = parseInt(id, 10);
+
+  if (isNaN(postId)) {
+    return NextResponse.json({ error: 'Invalid post ID' }, { status: 400 });
+  }
+
+  const post = await PostModel.findById(postId);
+  if (!post) {
+    return NextResponse.json({ error: 'Post not found' }, { status: 404 });
+  }
+
+  return NextResponse.json(post);
+}
+
+export async function PUT(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const auth = await adminAuthMiddleware(request);
+  if (auth instanceof NextResponse) return auth;
+
+  const { id } = await params;
+  const postId = parseInt(id, 10);
+
+  if (isNaN(postId)) {
+    return NextResponse.json({ error: 'Invalid post ID' }, { status: 400 });
+  }
+
+  const body = await request.json();
+  const { title, content, excerpt, featured_image, status } = body;
+
+  const updated = await PostModel.update(postId, {
+    title,
+    content,
+    excerpt,
+    featured_image,
+    status,
+  });
+
+  if (!updated) {
+    return NextResponse.json({ error: 'Post not found' }, { status: 404 });
+  }
+
+  await AuditLogModel.create({
+    adminId: auth.admin.adminId,
+    action: 'edit',
+    targetType: 'post',
+    targetId: postId,
+    details: `Updated post: ${updated.title}`,
+  });
+
+  return NextResponse.json(updated);
+}
+
+export async function DELETE(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const auth = await adminAuthMiddleware(request);
+  if (auth instanceof NextResponse) return auth;
+
+  const { id } = await params;
+  const postId = parseInt(id, 10);
+
+  if (isNaN(postId)) {
+    return NextResponse.json({ error: 'Invalid post ID' }, { status: 400 });
+  }
+
+  const post = await PostModel.findById(postId);
+  if (!post) {
+    return NextResponse.json({ error: 'Post not found' }, { status: 404 });
+  }
+
+  await PostModel.delete(postId);
+
+  await AuditLogModel.create({
+    adminId: auth.admin.adminId,
+    action: 'delete',
+    targetType: 'post',
+    targetId: postId,
+    details: `Deleted post: ${post.title}`,
+  });
+
+  return NextResponse.json({ deleted: true });
+}

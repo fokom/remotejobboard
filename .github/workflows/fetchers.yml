@@ -1,0 +1,73 @@
+name: Fetch Jobs
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_name:
+        description: 'Specific source to fetch from (optional, fetches from all if not specified)'
+        required: false
+        type: string
+  schedule:
+    - cron: '0 */6 * * *'  # Every 6 hours
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    
+    env:
+      TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+      TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+      ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+      ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+      JWT_SECRET: ${{ secrets.JWT_SECRET }}
+      BCRYPT_SALT_ROUNDS: ${{ secrets.BCRYPT_SALT_ROUNDS || '10' }}
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      
+      - name: Install Python dependencies
+        run: |
+          cd fetchers
+          pip install -r requirements.txt
+      
+      - name: Initialize database schema
+        run: |
+          npx tsx scripts/init-db.ts
+        working-directory: .
+      
+      - name: Run fetchers
+        run: |
+          cd fetchers/src/scrapers
+          if [ -n "${{ github.event.inputs.source_name }}" ]; then
+            # Fetch from specific source
+            python run_fetch.py "${{ github.event.inputs.source_name }}" "" "scraper" "{}"
+          else
+            # Fetch from all sources - we'll trigger via admin API instead
+            echo "Use workflow_dispatch with source_name or trigger via admin UI"
+          fi
+      
+      - name: Trigger fetch via Admin API (full fetch)
+        if: github.event.inputs.source_name == ''
+        run: |
+          # First login to get token
+          TOKEN=$(curl -s -X POST "${{ secrets.VERCEL_URL }}/api/admin/auth/login" \
+            -H "Content-Type: application/json" \
+            -d '{"email": "${{ secrets.ADMIN_EMAIL }}", "password": "${{ secrets.ADMIN_PASSWORD }}"}' \
+            | jq -r '.token')
+          
+          if [ "$TOKEN" = "null" ] || [ -z "$TOKEN" ]; then
+            echo "Failed to get auth token"
+            exit 1
+          fi
+          
+          # Trigger fetch
+          curl -s -X POST "${{ secrets.VERCEL_URL }}/api/admin/fetch" \
+            -H "Authorization: Bearer $TOKEN" \
+            -H "Content-Type: application/json"
