@@ -93,8 +93,14 @@ const schema = `
     CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs(created_at);
 `;
 
+function libsqlToHttpUrl(url: string): string {
+  // Convert libsql://db-name.turso.io -> https://db-name.turso.io
+  return url.replace(/^libsql:\/\//, 'https://');
+}
+
 async function executeSql(url: string, authToken: string, sql: string) {
-  const response = await fetch(`${url}/v2/pipeline`, {
+  const httpUrl = libsqlToHttpUrl(url);
+  const response = await fetch(`${httpUrl}/v2/pipeline`, {
     method: 'POST',
     headers: {
       'Authorization': `Bearer ${authToken}`,
