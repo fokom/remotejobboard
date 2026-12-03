@@ -49,7 +49,7 @@ jobs:
           pip install -r requirements.txt
       
       - name: Initialize database schema
-        run: npx tsx scripts/init-db.ts
+        run: npx tsx scripts/init-db-direct.ts
       
       - name: Run fetchers
         run: |
