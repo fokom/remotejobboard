@@ -68,8 +68,8 @@ jobs:
       - name: Trigger fetch via Admin API (full fetch)
         if: github.event.inputs.source_name == ''
         run: |
-          # First login to get token
-          LOGIN_RESPONSE=$(curl -s -w "\n%{http_code}" -X POST "${{ secrets.VERCEL_URL }}/api/admin/auth" \
+          # First login to get token (follow redirects with -L)
+          LOGIN_RESPONSE=$(curl -sL -w "\n%{http_code}" -X POST "${{ secrets.VERCEL_URL }}/api/admin/auth" \
             -H "Content-Type: application/json" \
             -d '{"email": "${{ secrets.ADMIN_EMAIL }}", "password": "${{ secrets.ADMIN_PASSWORD }}"}' \
             || echo "curl failed")
@@ -92,8 +92,8 @@ jobs:
             exit 1
           fi
           
-          # Run fetch directly on deployed app
-          FETCH_RESPONSE=$(curl -s -w "\n%{http_code}" -X POST "${{ secrets.VERCEL_URL }}/api/admin/sources" \
+          # Run fetch directly on deployed app (follow redirects with -L)
+          FETCH_RESPONSE=$(curl -sL -w "\n%{http_code}" -X POST "${{ secrets.VERCEL_URL }}/api/admin/sources" \
             -H "Authorization: Bearer $TOKEN" \
             -H "Content-Type: application/json" \
             -d '{"action": "fetch-run"}' \
