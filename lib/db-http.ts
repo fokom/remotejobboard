@@ -55,15 +55,15 @@ export async function querySql(url: string, authToken: string, sql: string, args
   
   const rows = execResult.response?.result?.rows || [];
   const cols = execResult.response?.result?.cols || [];
-  return rows.map((row: unknown[]) => {
+  return rows.map((row: Record<string, unknown>[]) => {
     const obj: Record<string, unknown> = {};
-    cols.forEach((col: string, i: number) => {
+    cols.forEach((col: { name: string }, i: number) => {
       const cell = row[i] as Record<string, unknown> | undefined;
-      if (cell?.type === 'text') obj[col] = cell.value;
-      else if (cell?.type === 'integer') obj[col] = parseInt(cell.value as string, 10);
-      else if (cell?.type === 'real') obj[col] = parseFloat(cell.value as string);
-      else if (cell?.type === 'blob') obj[col] = Buffer.from(cell.value as string, 'base64');
-      else obj[col] = null;
+      if (cell?.type === 'text') obj[col.name] = cell.value;
+      else if (cell?.type === 'integer') obj[col.name] = parseInt(cell.value as string, 10);
+      else if (cell?.type === 'real') obj[col.name] = parseFloat(cell.value as string);
+      else if (cell?.type === 'blob') obj[col.name] = Buffer.from(cell.value as string, 'base64');
+      else obj[col.name] = null;
     });
     return obj;
   });
