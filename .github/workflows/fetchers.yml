@@ -68,6 +68,14 @@ jobs:
       - name: Trigger fetch via Admin API (full fetch)
         if: github.event.inputs.source_name == ''
         run: |
+          echo "VERCEL_URL: ${{ secrets.VERCEL_URL }}"
+          
+          # Test without following redirects first to see redirect location
+          curl -s -w "\n%{http_code}\n%{redirect_url}" -X POST "${{ secrets.VERCEL_URL }}/api/admin/auth" \
+            -H "Content-Type: application/json" \
+            -d '{"email": "${{ secrets.ADMIN_EMAIL }}", "password": "${{ secrets.ADMIN_PASSWORD }}"}' \
+            || echo "curl failed"
+          
           # First login to get token (follow redirects with -L)
           LOGIN_RESPONSE=$(curl -sL -w "\n%{http_code}" -X POST "${{ secrets.VERCEL_URL }}/api/admin/auth" \
             -H "Content-Type: application/json" \
