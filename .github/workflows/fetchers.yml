@@ -29,6 +29,15 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
       
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      
+      - name: Install Node.js dependencies
+        run: npm ci
+      
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -40,9 +49,7 @@ jobs:
           pip install -r requirements.txt
       
       - name: Initialize database schema
-        run: |
-          npx tsx scripts/init-db.ts
-        working-directory: .
+        run: npx tsx scripts/init-db.ts
       
       - name: Run fetchers
         run: |
