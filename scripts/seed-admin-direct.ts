@@ -4,13 +4,31 @@
 import { randomBytes } from 'crypto';
 
 async function hashPassword(password: string, saltRounds = 10): Promise<string> {
-  // Use bcrypt via dynamic import
   const bcrypt = await import('bcrypt');
   return bcrypt.hash(password, saltRounds);
 }
 
 function libsqlToHttpUrl(url: string): string {
   return url.replace(/^libsql:\/\//, 'https://');
+}
+
+function toTursoValue(val: any): any {
+  if (val === null || val === undefined) {
+    return { type: 'null' };
+  }
+  if (typeof val === 'number') {
+    if (Number.isInteger(val)) {
+      return { type: 'integer', value: String(val) };
+    }
+    return { type: 'real', value: String(val) };
+  }
+  if (typeof val === 'string') {
+    return { type: 'text', value: val };
+  }
+  if (Buffer.isBuffer(val)) {
+    return { type: 'blob', value: val.toString('base64') };
+  }
+  return { type: 'text', value: String(val) };
 }
 
 async function executeSql(url: string, authToken: string, sql: string, args: any[] = []) {
@@ -22,7 +40,13 @@ async function executeSql(url: string, authToken: string, sql: string, args: any
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      requests: [{ type: 'execute', stmt: { sql, args } }],
+      requests: [{
+        type: 'execute',
+        stmt: {
+          sql,
+          args: args.map(toTursoValue),
+        },
+      }],
     }),
   });
 
@@ -49,7 +73,13 @@ async function querySql(url: string, authToken: string, sql: string, args: any[]
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      requests: [{ type: 'execute', stmt: { sql, args } }],
+      requests: [{
+        type: 'execute',
+        stmt: {
+          sql,
+          args: args.map(toTursoValue),
+        },
+      }],
     }),
   });
 
@@ -64,7 +94,21 @@ async function querySql(url: string, authToken: string, sql: string, args: any[]
     throw new Error(`SQL error: ${execResult.error.message}`);
   }
   
-  return execResult.response?.result?.rows || [];
+  // Parse rows from response
+  const rows = execResult.response?.result?.rows || [];
+  return rows.map((row: any) => {
+    const obj: Record<string, any> = {};
+    const cols = execResult.response?.result?.cols || [];
+    cols.forEach((col: string, i: number) => {
+      const cell = row[i];
+      if (cell && cell.type === 'text') obj[col] = cell.value;
+      else if (cell && cell.type === 'integer') obj[col] = parseInt(cell.value, 10);
+      else if (cell && cell.type === 'real') obj[col] = parseFloat(cell.value);
+      else if (cell && cell.type === 'blob') obj[col] = Buffer.from(cell.value, 'base64');
+      else obj[col] = null;
+    });
+    return obj;
+  });
 }
 
 async function main() {

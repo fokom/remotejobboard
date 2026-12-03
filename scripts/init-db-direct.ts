@@ -94,8 +94,26 @@ const schema = `
 `;
 
 function libsqlToHttpUrl(url: string): string {
-  // Convert libsql://db-name.turso.io -> https://db-name.turso.io
   return url.replace(/^libsql:\/\//, 'https://');
+}
+
+function toTursoValue(val: any): any {
+  if (val === null || val === undefined) {
+    return { type: 'null' };
+  }
+  if (typeof val === 'number') {
+    if (Number.isInteger(val)) {
+      return { type: 'integer', value: String(val) };
+    }
+    return { type: 'real', value: String(val) };
+  }
+  if (typeof val === 'string') {
+    return { type: 'text', value: val };
+  }
+  if (Buffer.isBuffer(val)) {
+    return { type: 'blob', value: val.toString('base64') };
+  }
+  return { type: 'text', value: String(val) };
 }
 
 async function executeSql(url: string, authToken: string, sql: string) {
