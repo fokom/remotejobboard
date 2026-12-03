@@ -1,6 +1,7 @@
 #!/usr/bin/env npx tsx
 /** Direct Turso HTTP API admin seeding - bypasses @libsql/client migration system */
 
+import 'dotenv/config';
 import { randomBytes } from 'crypto';
 
 async function hashPassword(password: string, saltRounds = 10): Promise<string> {

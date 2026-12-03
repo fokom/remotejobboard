@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { initializeSchema, seedDefaultAdmin } from '../lib/db';
 
 async function main() {

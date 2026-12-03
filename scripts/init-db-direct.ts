@@ -1,6 +1,8 @@
 #!/usr/bin/env npx tsx
 /** Direct Turso HTTP API schema initialization - bypasses @libsql/client migration system */
 
+import 'dotenv/config';
+
 const schema = `
     -- Jobs table
     CREATE TABLE IF NOT EXISTS jobs (

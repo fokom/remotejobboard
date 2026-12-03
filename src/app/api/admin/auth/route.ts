@@ -48,6 +48,7 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     console.error('Auth error:', error);
-    return NextResponse.json({ error: 'Auth failed' }, { status: 500 });
+    const msg = error instanceof Error ? error.message : String(error);
+    return NextResponse.json({ error: 'Auth failed', detail: msg }, { status: 500 });
   }
 }
