@@ -73,16 +73,19 @@ jobs:
           if [[ "$VERCEL_URL" != */ ]]; then
             VERCEL_URL="${VERCEL_URL}/"
           fi
-          echo "VERCEL_URL: $VERCEL_URL"
+          echo "VERCEL_URL (masked): ${VERCEL_URL:0:20}..."
           
-          # Test without following redirects first to see redirect location
-          curl -s -w "\n%{http_code}\n%{redirect_url}" -X POST "${VERCEL_URL}api/admin/auth" \
+          # Test the auth endpoint
+          AUTH_URL="${VERCEL_URL}api/admin/auth"
+          echo "Testing auth URL: $AUTH_URL"
+          
+          curl -s -w "\n%{http_code}\n%{redirect_url}" -X POST "$AUTH_URL" \
             -H "Content-Type: application/json" \
             -d '{"email": "${{ secrets.ADMIN_EMAIL }}", "password": "${{ secrets.ADMIN_PASSWORD }}"}' \
             || echo "curl failed"
           
           # First login to get token (follow redirects with -L)
-          LOGIN_RESPONSE=$(curl -sL -w "\n%{http_code}" -X POST "${VERCEL_URL}api/admin/auth" \
+          LOGIN_RESPONSE=$(curl -sL -w "\n%{http_code}" -X POST "$AUTH_URL" \
             -H "Content-Type: application/json" \
             -d '{"email": "${{ secrets.ADMIN_EMAIL }}", "password": "${{ secrets.ADMIN_PASSWORD }}"}' \
             || echo "curl failed")
@@ -90,7 +93,7 @@ jobs:
           HTTP_CODE=$(echo "$LOGIN_RESPONSE" | tail -n1)
           RESPONSE_BODY=$(echo "$LOGIN_RESPONSE" | head -n-1)
           
-          echo "Login response: $RESPONSE_BODY"
+          echo "Login response length: ${#RESPONSE_BODY}"
           echo "HTTP code: $HTTP_CODE"
           
           if [ "$HTTP_CODE" != "200" ]; then
@@ -106,7 +109,10 @@ jobs:
           fi
           
           # Run fetch directly on deployed app (follow redirects with -L)
-          FETCH_RESPONSE=$(curl -sL -w "\n%{http_code}" -X POST "${VERCEL_URL}api/admin/sources" \
+          FETCH_URL="${VERCEL_URL}api/admin/sources"
+          echo "Testing fetch URL: $FETCH_URL"
+          
+          FETCH_RESPONSE=$(curl -sL -w "\n%{http_code}" -X POST "$FETCH_URL" \
             -H "Authorization: Bearer $TOKEN" \
             -H "Content-Type: application/json" \
             -d '{"action": "fetch-run"}' \
@@ -115,7 +121,7 @@ jobs:
           FETCH_HTTP_CODE=$(echo "$FETCH_RESPONSE" | tail -n1)
           FETCH_BODY=$(echo "$FETCH_RESPONSE" | head -n-1)
           
-          echo "Fetch response: $FETCH_BODY"
+          echo "Fetch response length: ${#FETCH_BODY}"
           echo "Fetch HTTP code: $FETCH_HTTP_CODE"
           
           if [ "$FETCH_HTTP_CODE" != "200" ]; then
