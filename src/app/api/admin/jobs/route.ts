@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { JobModel, JobFilters } from '@/lib/models/job';
 import { CompanyModel } from '@/lib/models/company';
-import { adminAuthMiddleware } from '@/api/admin/_middleware';
+import { adminAuthMiddleware } from '@/app/api/admin/_middleware';
 import { AuditLogModel } from '@/lib/models/audit-log';
 
 export async function GET(request: NextRequest) {

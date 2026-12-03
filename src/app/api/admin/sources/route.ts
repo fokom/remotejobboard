@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { JobSourceModel } from '@/lib/models/job-source';
 import { JobModel } from '@/lib/models/job';
 import { AuditLogModel } from '@/lib/models/audit-log';
-import { adminAuthMiddleware } from '@/api/admin/_middleware';
+import { adminAuthMiddleware } from '@/app/api/admin/_middleware';
 
 const fetchersSrc = process.cwd() + '/fetchers/src';
 

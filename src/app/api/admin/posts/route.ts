@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PostModel, PostFilters } from '@/lib/models/post';
-import { adminAuthMiddleware } from '@/api/admin/_middleware';
+import { adminAuthMiddleware } from '@/app/api/admin/_middleware';
 import { AuditLogModel } from '@/lib/models/audit-log';
 
 export async function GET(request: NextRequest) {
