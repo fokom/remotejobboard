@@ -59,7 +59,7 @@ jobs:
         if: github.event.inputs.source_name == ''
         run: |
           # First login to get token
-          TOKEN=$(curl -s -X POST "${{ secrets.VERCEL_URL }}/api/admin/auth/login" \
+          TOKEN=$(curl -s -X POST "${{ secrets.VERCEL_URL }}/api/admin/auth" \
             -H "Content-Type: application/json" \
             -d '{"email": "${{ secrets.ADMIN_EMAIL }}", "password": "${{ secrets.ADMIN_PASSWORD }}"}' \
             | jq -r '.token')
@@ -69,7 +69,8 @@ jobs:
             exit 1
           fi
           
-          # Trigger fetch
-          curl -s -X POST "${{ secrets.VERCEL_URL }}/api/admin/fetch" \
+          # Run fetch directly on deployed app
+          curl -s -X POST "${{ secrets.VERCEL_URL }}/api/admin/sources" \
             -H "Authorization: Bearer $TOKEN" \
-            -H "Content-Type: application/json"
+            -H "Content-Type: application/json" \
+            -d '{"action": "fetch-run"}'
