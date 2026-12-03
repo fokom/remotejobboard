@@ -167,13 +167,14 @@ export async function initializeSchema() {
     CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs(created_at);
   `;
 
-  await database.batch(
-    schema
-      .split(';')
-      .map(s => s.trim())
-      .filter(s => s.length > 0)
-      .map(sql => ({ sql, args: [] }))
-  );
+  const statements = schema
+    .split(';')
+    .map(s => s.trim())
+    .filter(s => s.length > 0);
+
+  for (const sql of statements) {
+    await database.execute({ sql, args: [] });
+  }
 
   console.log('Database schema initialized');
 }
