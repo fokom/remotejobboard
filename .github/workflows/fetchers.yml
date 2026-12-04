@@ -54,77 +54,12 @@ jobs:
       - name: Seed admin user
         run: npx tsx scripts/seed-admin-direct.ts
       
-      - name: Run fetchers
+      - name: Fetch from all sources
+        if: github.event.inputs.source_name == ''
+        run: npx tsx scripts/fetch-all-sources.ts
+      
+      - name: Fetch from specific source
+        if: github.event.inputs.source_name != ''
         run: |
           cd fetchers/src/scrapers
-          if [ -n "${{ github.event.inputs.source_name }}" ]; then
-            # Fetch from specific source
-            python run_fetch.py "${{ github.event.inputs.source_name }}" "" "scraper" "{}"
-          else
-            # Fetch from all sources - we'll trigger via admin API instead
-            echo "Use workflow_dispatch with source_name or trigger via admin UI"
-          fi
-      
-      - name: Trigger fetch via Admin API (full fetch)
-        if: github.event.inputs.source_name == ''
-        run: |
-          # Ensure VERCEL_URL has trailing slash
-          VERCEL_URL="${{ secrets.VERCEL_URL }}"
-          if [[ "$VERCEL_URL" != */ ]]; then
-            VERCEL_URL="${VERCEL_URL}/"
-          fi
-          echo "VERCEL_URL (masked): ${VERCEL_URL:0:20}..."
-          
-          # Test the auth endpoint
-          AUTH_URL="${VERCEL_URL}api/admin/auth"
-          echo "Testing auth URL: $AUTH_URL"
-          
-          curl -s -w "\n%{http_code}\n%{redirect_url}" -X POST "$AUTH_URL" \
-            -H "Content-Type: application/json" \
-            -d '{"email": "${{ secrets.ADMIN_EMAIL }}", "password": "${{ secrets.ADMIN_PASSWORD }}"}' \
-            || echo "curl failed"
-          
-          # First login to get token (follow redirects with -L)
-          LOGIN_RESPONSE=$(curl -sL -w "\n%{http_code}" -X POST "$AUTH_URL" \
-            -H "Content-Type: application/json" \
-            -d '{"email": "${{ secrets.ADMIN_EMAIL }}", "password": "${{ secrets.ADMIN_PASSWORD }}"}' \
-            || echo "curl failed")
-          
-          HTTP_CODE=$(echo "$LOGIN_RESPONSE" | tail -n1)
-          RESPONSE_BODY=$(echo "$LOGIN_RESPONSE" | head -n-1)
-          
-          echo "Login response length: ${#RESPONSE_BODY}"
-          echo "HTTP code: $HTTP_CODE"
-          
-          if [ "$HTTP_CODE" != "200" ]; then
-            echo "Login failed with HTTP $HTTP_CODE"
-            exit 1
-          fi
-          
-          TOKEN=$(echo "$RESPONSE_BODY" | jq -r '.token')
-          
-          if [ "$TOKEN" = "null" ] || [ -z "$TOKEN" ]; then
-            echo "Failed to get auth token from response"
-            exit 1
-          fi
-          
-          # Run fetch directly on deployed app (follow redirects with -L)
-          FETCH_URL="${VERCEL_URL}api/admin/sources"
-          echo "Testing fetch URL: $FETCH_URL"
-          
-          FETCH_RESPONSE=$(curl -sL -w "\n%{http_code}" -X POST "$FETCH_URL" \
-            -H "Authorization: Bearer $TOKEN" \
-            -H "Content-Type: application/json" \
-            -d '{"action": "fetch-run"}' \
-            || echo "curl failed")
-          
-          FETCH_HTTP_CODE=$(echo "$FETCH_RESPONSE" | tail -n1)
-          FETCH_BODY=$(echo "$FETCH_RESPONSE" | head -n-1)
-          
-          echo "Fetch response length: ${#FETCH_BODY}"
-          echo "Fetch HTTP code: $FETCH_HTTP_CODE"
-          
-          if [ "$FETCH_HTTP_CODE" != "200" ]; then
-            echo "Fetch failed with HTTP $FETCH_HTTP_CODE"
-            exit 1
-          fi
+          python run_fetch.py "${{ github.event.inputs.source_name }}" "" "scraper" "{}"
