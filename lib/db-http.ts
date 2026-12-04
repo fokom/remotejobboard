@@ -15,9 +15,29 @@ export function toTursoValue(val: unknown): Record<string, unknown> {
   return { type: 'text', value: String(val) };
 }
 
+async function fetchWithRetry(url: string, options: RequestInit, retries = 3, delay = 1000): Promise<Response> {
+  try {
+    const response = await fetch(url, options);
+    if (!response.ok && retries > 0) {
+      // Retry on 5xx errors or timeout-like errors
+      if (response.status >= 500) {
+        await new Promise(r => setTimeout(r, delay));
+        return fetchWithRetry(url, options, retries - 1, delay * 2);
+      }
+    }
+    return response;
+  } catch (error) {
+    if (retries > 0) {
+      await new Promise(r => setTimeout(r, delay));
+      return fetchWithRetry(url, options, retries - 1, delay * 2);
+    }
+    throw error;
+  }
+}
+
 export async function executeSql(url: string, authToken: string, sql: string, args: unknown[] = []) {
   const httpUrl = libsqlToHttpUrl(url);
-  const response = await fetch(`${httpUrl}/v2/pipeline`, {
+  const response = await fetchWithRetry(`${httpUrl}/v2/pipeline`, {
     method: 'POST',
     headers: {
       'Authorization': `Bearer ${authToken}`,
@@ -37,7 +57,7 @@ export async function executeSql(url: string, authToken: string, sql: string, ar
 
 export async function querySql(url: string, authToken: string, sql: string, args: unknown[] = []): Promise<Record<string, unknown>[]> {
   const httpUrl = libsqlToHttpUrl(url);
-  const response = await fetch(`${httpUrl}/v2/pipeline`, {
+  const response = await fetchWithRetry(`${httpUrl}/v2/pipeline`, {
     method: 'POST',
     headers: {
       'Authorization': `Bearer ${authToken}`,
