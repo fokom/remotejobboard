@@ -81,7 +81,7 @@ async function main() {
     SELECT * FROM job_sources 
     WHERE scraping_permitted = 'true'
     ORDER BY name
-  `) as JobSource[];
+  `) as unknown as JobSource[];
 
   if (sources.length === 0) {
     console.log('No enabled sources found');
