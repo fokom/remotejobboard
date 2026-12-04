@@ -18,7 +18,8 @@ def fetch_jobs_from_json_api(api_url: str, source_name: str, source_url: str,
                              company_field: str = "company",
                              location_field: str = "location",
                              description_field: str = "description",
-                             url_field: str = "url") -> list[dict]:
+                             url_field: str = "url",
+                             skip_first_item: bool = False) -> list[dict]:
     """Fetch job listings from a JSON API endpoint.
 
     Args:
@@ -51,6 +52,9 @@ def fetch_jobs_from_json_api(api_url: str, source_name: str, source_url: str,
 
     jobs = []
     items = data.get(results_key, []) if isinstance(data, dict) else data
+
+    if skip_first_item and items:
+        items = items[1:]
 
     for item in items[:limit]:
         try:

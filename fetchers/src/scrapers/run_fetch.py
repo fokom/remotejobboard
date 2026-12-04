@@ -56,6 +56,7 @@ def fetch_jobs_from_source(source_name: str, source_url: str, fetch_method: str,
         description_field = fetch_config.get('description_field', 'description')
         url_field = fetch_config.get('url_field', 'url')
 
+        skip_first = fetch_config.get('skip_first_item', False)
         jobs = fetch_jobs_from_json_api(
             api_url=api_url,
             source_name=source_name,
@@ -67,6 +68,7 @@ def fetch_jobs_from_source(source_name: str, source_url: str, fetch_method: str,
             location_field=location_field,
             description_field=description_field,
             url_field=url_field,
+            skip_first_item=skip_first,
         )
         return jobs
 

@@ -1,40 +1,5 @@
-import { createClient } from '@libsql/client';
-
-let db: ReturnType<typeof createClient> | null = null;
-
-export function getDb() {
-  if (!db) {
-    const url = process.env.TURSO_DATABASE_URL;
-    const authToken = process.env.TURSO_AUTH_TOKEN;
-
-    if (!url) {
-      throw new Error('TURSO_DATABASE_URL not set');
-    }
-
-    db = createClient({
-      url,
-      authToken,
-    });
-  }
-  return db;
-}
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function execute(sql: string, params: any[] = []) {
-  return getDb().execute({ sql, args: params });
-}
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function executeBatch(statements: Array<{ sql: string; args: any[] }>) {
-  return getDb().batch(statements);
-}
-
-export function close() {
-  if (db) {
-    db.close();
-    db = null;
-  }
-}
+import 'dotenv/config';
+import { executeSql, querySql, getDbConfig } from './db-http';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export interface PreparedStatement {
@@ -45,35 +10,56 @@ export interface PreparedStatement {
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function execute(sql: string, params: any[] = []) {
+  const { url, authToken } = getDbConfig();
+  const result = await executeSql(url, authToken, sql, params);
+  return {
+    rows: await querySql(url, authToken, sql, params),
+    rowsAffected: result.response?.result?.rows_affected ?? 0,
+    lastInsertRowid: result.response?.result?.last_insert_rowid ?? 0,
+  };
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function executeBatch(statements: Array<{ sql: string; args: any[] }>) {
+  const { url, authToken } = getDbConfig();
+  const results = [];
+  for (const stmt of statements) {
+    const result = await executeSql(url, authToken, stmt.sql, stmt.args);
+    results.push(result);
+  }
+  return results;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function prepare(sql: string): PreparedStatement {
-  const database = getDb();
+  const { url, authToken } = getDbConfig();
 
   return {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     async run(...params: any[]) {
-      const result = await database.execute({ sql, args: params });
+      const result = await executeSql(url, authToken, sql, params);
       return {
-        changes: result.rowsAffected,
-        lastInsertRowid: Number(result.lastInsertRowid ?? 0),
+        changes: result.response?.result?.rows_affected ?? 0,
+        lastInsertRowid: Number(result.response?.result?.last_insert_rowid ?? 0),
       };
     },
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     async get(...params: any[]) {
-      const result = await database.execute({ sql, args: params });
-      return result.rows[0] ?? null;
+      const rows = await querySql(url, authToken, sql, params);
+      return rows[0] ?? null;
     },
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     async all(...params: any[]) {
-      const result = await database.execute({ sql, args: params });
-      return result.rows;
+      return querySql(url, authToken, sql, params);
     },
   };
 }
 
 export async function initializeSchema() {
-  const database = getDb();
+  const { url, authToken } = getDbConfig();
 
   const schema = `
     -- Jobs table
@@ -173,32 +159,26 @@ export async function initializeSchema() {
     .filter(s => s.length > 0);
 
   for (const sql of statements) {
-    await database.execute({ sql, args: [] });
+    await executeSql(url, authToken, sql, []);
   }
 
   console.log('Database schema initialized');
 }
 
 export async function seedDefaultAdmin() {
-  const database = getDb();
+  const { url, authToken } = getDbConfig();
+  const bcrypt = await import('bcrypt');
 
   const adminEmail = process.env.ADMIN_EMAIL || 'admin@example.com';
   const adminPassword = process.env.ADMIN_PASSWORD || 'securepassword';
 
-  const existing = await database.execute({
-    sql: 'SELECT id FROM admins WHERE email = ?',
-    args: [adminEmail],
-  });
+  const existing = await querySql(url, authToken, 'SELECT id FROM admins WHERE email = ?', [adminEmail]);
 
-  if (existing.rows.length === 0) {
-    const bcrypt = await import('bcrypt');
+  if (existing.length === 0) {
     const saltRounds = parseInt(process.env.BCRYPT_SALT_ROUNDS || '10', 10);
     const passwordHash = await bcrypt.hash(adminPassword, saltRounds);
 
-    await database.execute({
-      sql: 'INSERT INTO admins (email, password_hash) VALUES (?, ?)',
-      args: [adminEmail, passwordHash],
-    });
+    await executeSql(url, authToken, 'INSERT INTO admins (email, password_hash) VALUES (?, ?)', [adminEmail, passwordHash]);
 
     console.log('Default admin created');
   }

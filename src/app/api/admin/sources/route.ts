@@ -32,7 +32,16 @@ async function runFetcher(source: JobSource): Promise<FetchResult> {
   const { spawnSync } = await import('child_process');
   const path = await import('path');
   
-  const fetchConfig = source.fetch_config ? JSON.stringify(source.fetch_config) : '{}';
+  // Fix: fetch_config from DB is already a JSON string, don't double-encode
+  let fetchConfig = '{}';
+  if (source.fetch_config) {
+    try {
+      const parsed = typeof source.fetch_config === 'string' ? JSON.parse(source.fetch_config) : source.fetch_config;
+      fetchConfig = JSON.stringify(parsed);
+    } catch {
+      fetchConfig = '{}';
+    }
+  }
   
   const result = spawnSync('python', [
     'run_fetch.py',
@@ -64,20 +73,26 @@ export async function GET(request: NextRequest) {
   const auth = await adminAuthMiddleware(request);
   if (auth instanceof NextResponse) return auth;
 
-  const searchParams = request.nextUrl.searchParams;
-  const action = searchParams.get('action');
+  try {
+    const searchParams = request.nextUrl.searchParams;
+    const action = searchParams.get('action');
 
-  // Audit log
-  if (action === 'audit') {
-    const limit = Math.min(parseInt(searchParams.get('limit') || '50', 10), 100);
-    const offset = parseInt(searchParams.get('offset') || '0', 10);
-    const entries = await AuditLogModel.findAll({ limit, offset });
-    return NextResponse.json({ entries });
+    // Audit log
+    if (action === 'audit') {
+      const limit = Math.min(parseInt(searchParams.get('limit') || '50', 10), 100);
+      const offset = parseInt(searchParams.get('offset') || '0', 10);
+      const entries = await AuditLogModel.findAll({ limit, offset });
+      return NextResponse.json({ entries });
+    }
+
+    // Job sources
+    const sources = await JobSourceModel.findAll();
+    return NextResponse.json({ sources });
+  } catch (error) {
+    console.error('GET /api/admin/sources error:', error);
+    const msg = error instanceof Error ? error.message : String(error);
+    return NextResponse.json({ error: 'Database error', detail: msg }, { status: 500 });
   }
-
-  // Job sources
-  const sources = await JobSourceModel.findAll();
-  return NextResponse.json({ sources });
 }
 
 export async function POST(request: NextRequest) {
@@ -214,22 +229,28 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Source already exists' }, { status: 400 });
   }
 
-  const source = await JobSourceModel.create({
-    name,
-    url,
-    source_type,
-    scraping_permitted,
-    fetch_method,
-    fetch_config,
-  });
+  try {
+    const source = await JobSourceModel.create({
+      name,
+      url,
+      source_type,
+      scraping_permitted,
+      fetch_method,
+      fetch_config,
+    });
 
-  await AuditLogModel.create({
-    adminId: auth.admin.adminId,
-    action: 'create',
-    targetType: 'job_source',
-    targetId: source.id,
-    details: `Created job source: ${name}`,
-  });
+    await AuditLogModel.create({
+      adminId: auth.admin.adminId,
+      action: 'create',
+      targetType: 'job_source',
+      targetId: source.id,
+      details: `Created job source: ${name}`,
+    });
 
-  return NextResponse.json(source);
+    return NextResponse.json(source);
+  } catch (error) {
+    console.error('Create source error:', error);
+    const msg = error instanceof Error ? error.message : String(error);
+    return NextResponse.json({ error: 'Failed to create source', detail: msg }, { status: 500 });
+  }
 }
