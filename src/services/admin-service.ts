@@ -185,21 +185,36 @@ export async function addSource(source: {
 }
 
 export async function triggerFetch(): Promise<FetchResult> {
+  // Use direct fetch locally (no timeout), GitHub Actions on Vercel
+  const isVercel = process.env.NEXT_PUBLIC_VERCEL === '1' || process.env.VERCEL === '1';
+  const action = isVercel ? 'fetch' : 'fetch-run';
+
   const response = await fetch(`${API_BASE}/admin/sources`, {
     method: 'POST',
     headers: authHeaders(),
-    body: JSON.stringify({ action: 'fetch' }),
+    body: JSON.stringify({ action }),
   });
 
   const data = await handleResponse(response);
-  // Return a minimal result since actual fetch runs async in GitHub Actions
+
+  if (action === 'fetch') {
+    // GitHub Actions async trigger
+    return {
+      fetched: 0,
+      new_jobs: 0,
+      duplicates: 0,
+      sources: [],
+      triggered: data.triggered,
+      message: 'Fetch triggered via GitHub Actions. Check /admin/audit or review page for results.'
+    };
+  }
+
+  // Direct fetch-run returns actual results
   return {
-    fetched: 0,
-    new_jobs: 0,
-    duplicates: 0,
-    sources: [],
-    triggered: data.triggered,
-    message: 'Fetch triggered via GitHub Actions. Check /admin/fetch or audit log for results.'
+    fetched: data.total_jobs_found ?? data.fetched ?? 0,
+    new_jobs: data.total_jobs_saved ?? data.new_jobs ?? 0,
+    duplicates: (data.total_jobs_found ?? 0) - (data.total_jobs_saved ?? 0),
+    sources: data.results ?? [],
   };
 }
 
