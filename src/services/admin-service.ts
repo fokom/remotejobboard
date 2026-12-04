@@ -76,6 +76,8 @@ export interface FetchResult {
     jobs_found: number;
     errors: string | null;
   }>;
+  triggered?: boolean;
+  message?: string;
 }
 
 export function getToken(): string | null {
@@ -186,10 +188,19 @@ export async function triggerFetch(): Promise<FetchResult> {
   const response = await fetch(`${API_BASE}/admin/sources`, {
     method: 'POST',
     headers: authHeaders(),
-    body: JSON.stringify({ action: 'fetch-run' }),
+    body: JSON.stringify({ action: 'fetch' }),
   });
 
-  return handleResponse(response);
+  const data = await handleResponse(response);
+  // Return a minimal result since actual fetch runs async in GitHub Actions
+  return {
+    fetched: 0,
+    new_jobs: 0,
+    duplicates: 0,
+    sources: [],
+    triggered: data.triggered,
+    message: 'Fetch triggered via GitHub Actions. Check /admin/fetch or audit log for results.'
+  };
 }
 
 export async function deleteSource(id: number): Promise<void> {
