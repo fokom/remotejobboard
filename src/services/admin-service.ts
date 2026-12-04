@@ -118,7 +118,7 @@ async function handleResponse(response: Response) {
 }
 
 export async function login(email: string, password: string): Promise<AuthResponse> {
-  const response = await fetch(`${API_BASE}/admin/login`, {
+  const response = await fetch(`${API_BASE}/admin/auth`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password }),
@@ -135,6 +135,14 @@ export async function login(email: string, password: string): Promise<AuthRespon
 }
 
 export async function logout(): Promise<void> {
+  const token = getToken();
+  if (token) {
+    await fetch(`${API_BASE}/admin/auth`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+      body: JSON.stringify({ action: 'logout' }),
+    });
+  }
   removeToken();
 }
 
@@ -175,9 +183,10 @@ export async function addSource(source: {
 }
 
 export async function triggerFetch(): Promise<FetchResult> {
-  const response = await fetch(`${API_BASE}/admin/fetch`, {
+  const response = await fetch(`${API_BASE}/admin/sources`, {
     method: 'POST',
     headers: authHeaders(),
+    body: JSON.stringify({ action: 'fetch-run' }),
   });
 
   return handleResponse(response);
@@ -193,7 +202,8 @@ export async function deleteSource(id: number): Promise<void> {
 }
 
 export async function fetchUnverifiedJobs(): Promise<UnverifiedJob[]> {
-  const response = await fetch(`${API_BASE}/admin/jobs/unverified`, {
+  const searchParams = new URLSearchParams({ status: 'unverified' });
+  const response = await fetch(`${API_BASE}/admin/jobs?${searchParams.toString()}`, {
     headers: authHeaders(),
   });
 
@@ -208,7 +218,7 @@ export async function fetchUnverifiedJobsPaginated(params: {
   source?: string;
   region?: string;
 } = {}): Promise<PaginatedJobsResponse> {
-  const searchParams = new URLSearchParams();
+  const searchParams = new URLSearchParams({ status: 'unverified' });
   if (params.page) searchParams.set('page', params.page.toString());
   if (params.limit) searchParams.set('limit', params.limit.toString());
   if (params.search) searchParams.set('search', params.search);
@@ -238,14 +248,14 @@ export async function fetchRejectedJobsPaginated(params: {
   source?: string;
   region?: string;
 } = {}): Promise<PaginatedJobsResponse> {
-  const searchParams = new URLSearchParams();
+  const searchParams = new URLSearchParams({ status: 'rejected' });
   if (params.page) searchParams.set('page', params.page.toString());
   if (params.limit) searchParams.set('limit', params.limit.toString());
   if (params.search) searchParams.set('search', params.search);
   if (params.source) searchParams.set('source', params.source);
   if (params.region) searchParams.set('region', params.region);
 
-  const response = await fetch(`${API_BASE}/admin/jobs/rejected?${searchParams.toString()}`, {
+  const response = await fetch(`${API_BASE}/admin/jobs?${searchParams.toString()}`, {
     headers: authHeaders(),
   });
 
@@ -253,48 +263,51 @@ export async function fetchRejectedJobsPaginated(params: {
 }
 
 export async function fetchRejectedSources(): Promise<string[]> {
-  const response = await fetch(`${API_BASE}/admin/jobs/rejected/sources`, {
+  const searchParams = new URLSearchParams({ status: 'rejected' });
+  const response = await fetch(`${API_BASE}/admin/jobs?${searchParams.toString()}`, {
     headers: authHeaders(),
   });
 
-  const data = await handleResponse(response);
-  return data.sources;
+  const data = await handleResponse(response) as { jobs: UnverifiedJob[] };
+  const sources = [...new Set(data.jobs.map((j) => j.source))];
+  return sources;
 }
 
 export async function fetchRejectedCount(): Promise<number> {
-  const response = await fetch(`${API_BASE}/admin/jobs/rejected/count`, {
+  const searchParams = new URLSearchParams({ status: 'rejected', limit: '1' });
+  const response = await fetch(`${API_BASE}/admin/jobs?${searchParams.toString()}`, {
     headers: authHeaders(),
   });
 
   const data = await handleResponse(response);
-  return data.count;
+  return data.pagination?.total || 0;
 }
 
 export async function bulkPublishJobs(ids: number[]): Promise<BulkActionResponse> {
-  const response = await fetch(`${API_BASE}/admin/jobs/bulk-publish`, {
+  const response = await fetch(`${API_BASE}/admin/jobs`, {
     method: 'POST',
     headers: authHeaders(),
-    body: JSON.stringify({ ids }),
+    body: JSON.stringify({ action: 'bulk-publish', ids }),
   });
 
   return handleResponse(response);
 }
 
 export async function bulkDeleteJobs(ids: number[]): Promise<BulkActionResponse> {
-  const response = await fetch(`${API_BASE}/admin/jobs/bulk-delete`, {
+  const response = await fetch(`${API_BASE}/admin/jobs`, {
     method: 'POST',
     headers: authHeaders(),
-    body: JSON.stringify({ ids }),
+    body: JSON.stringify({ action: 'bulk-delete', ids }),
   });
 
   return handleResponse(response);
 }
 
 export async function bulkRejectJobs(ids: number[]): Promise<BulkActionResponse> {
-  const response = await fetch(`${API_BASE}/admin/jobs/bulk-reject`, {
+  const response = await fetch(`${API_BASE}/admin/jobs`, {
     method: 'POST',
     headers: authHeaders(),
-    body: JSON.stringify({ ids }),
+    body: JSON.stringify({ action: 'bulk-reject', ids }),
   });
 
   return handleResponse(response);
@@ -307,14 +320,14 @@ export async function fetchPublishedJobsPaginated(params: {
   source?: string;
   region?: string;
 } = {}): Promise<PaginatedJobsResponse> {
-  const searchParams = new URLSearchParams();
+  const searchParams = new URLSearchParams({ status: 'published' });
   if (params.page) searchParams.set('page', params.page.toString());
   if (params.limit) searchParams.set('limit', params.limit.toString());
   if (params.search) searchParams.set('search', params.search);
   if (params.source) searchParams.set('source', params.source);
   if (params.region) searchParams.set('region', params.region);
 
-  const response = await fetch(`${API_BASE}/admin/jobs/published?${searchParams.toString()}`, {
+  const response = await fetch(`${API_BASE}/admin/jobs?${searchParams.toString()}`, {
     headers: authHeaders(),
   });
 
@@ -322,32 +335,21 @@ export async function fetchPublishedJobsPaginated(params: {
 }
 
 export async function fetchPublishedSources(): Promise<string[]> {
-  const response = await fetch(`${API_BASE}/admin/jobs/published/sources`, {
+  const searchParams = new URLSearchParams({ status: 'published' });
+  const response = await fetch(`${API_BASE}/admin/jobs?${searchParams.toString()}`, {
     headers: authHeaders(),
   });
 
-  const data = await handleResponse(response);
-  return data.sources;
-}
-
-export async function unpublishJob(id: number): Promise<UnverifiedJob> {
-  const response = await fetch(`${API_BASE}/admin/jobs/${id}/unpublish`, {
-    method: 'POST',
-    headers: authHeaders(),
-  });
-
-  if (!response.ok) {
-    throw new Error('Failed to unpublish job');
-  }
-
-  return response.json();
+  const data = await handleResponse(response) as { jobs: UnverifiedJob[] };
+  const sources = [...new Set(data.jobs.map((j) => j.source))];
+  return sources;
 }
 
 export async function bulkUnpublishJobs(ids: number[]): Promise<BulkActionResponse> {
-  const response = await fetch(`${API_BASE}/admin/jobs/bulk-unpublish`, {
+  const response = await fetch(`${API_BASE}/admin/jobs`, {
     method: 'POST',
     headers: authHeaders(),
-    body: JSON.stringify({ ids }),
+    body: JSON.stringify({ action: 'bulk-unpublish', ids }),
   });
 
   return handleResponse(response);
@@ -394,9 +396,10 @@ export async function updateJob(id: number, updates: Record<string, string>): Pr
 }
 
 export async function publishJob(id: number): Promise<JobDetail> {
-  const response = await fetch(`${API_BASE}/admin/jobs/${id}/publish`, {
+  const response = await fetch(`${API_BASE}/admin/jobs/${id}`, {
     method: 'POST',
     headers: authHeaders(),
+    body: JSON.stringify({ action: 'publish' }),
   });
 
   if (!response.ok) {
@@ -407,13 +410,28 @@ export async function publishJob(id: number): Promise<JobDetail> {
 }
 
 export async function rejectJob(id: number): Promise<{ id: number; verification_status: string }> {
-  const response = await fetch(`${API_BASE}/admin/jobs/${id}/reject`, {
+  const response = await fetch(`${API_BASE}/admin/jobs/${id}`, {
     method: 'POST',
     headers: authHeaders(),
+    body: JSON.stringify({ action: 'reject' }),
   });
 
   if (!response.ok) {
     throw new Error('Failed to reject job');
+  }
+
+  return response.json();
+}
+
+export async function unpublishJob(id: number): Promise<UnverifiedJob> {
+  const response = await fetch(`${API_BASE}/admin/jobs/${id}`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify({ action: 'unpublish' }),
+  });
+
+  if (!response.ok) {
+    throw new Error('Failed to unpublish job');
   }
 
   return response.json();
@@ -429,7 +447,7 @@ export async function deleteJob(id: number): Promise<void> {
 }
 
 export async function fetchAuditLog(): Promise<AuditEntry[]> {
-  const response = await fetch(`${API_BASE}/admin/audit`, {
+  const response = await fetch(`${API_BASE}/admin/sources?action=audit`, {
     headers: authHeaders(),
   });
 
@@ -532,18 +550,20 @@ export async function updatePost(id: number, updates: {
 }
 
 export async function publishPost(id: number): Promise<AdminPost> {
-  const response = await fetch(`${API_BASE}/admin/posts/${id}/publish`, {
+  const response = await fetch(`${API_BASE}/admin/posts/${id}`, {
     method: 'POST',
     headers: authHeaders(),
+    body: JSON.stringify({ action: 'publish' }),
   });
 
   return handleResponse(response);
 }
 
 export async function unpublishPost(id: number): Promise<AdminPost> {
-  const response = await fetch(`${API_BASE}/admin/posts/${id}/unpublish`, {
+  const response = await fetch(`${API_BASE}/admin/posts/${id}`, {
     method: 'POST',
     headers: authHeaders(),
+    body: JSON.stringify({ action: 'unpublish' }),
   });
 
   return handleResponse(response);
