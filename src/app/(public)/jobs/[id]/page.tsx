@@ -1,4 +1,4 @@
-import { fetchJobById, Job } from '@/services/job-service';
+import { fetchJobById, Job } from '@/services/job-service.server';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 

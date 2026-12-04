@@ -28,14 +28,6 @@ export default function Footer() {
             </ul>
           </nav>
 
-          {/* Legal navigation */}
-          <nav className="footer-nav" aria-label="Legal">
-            <h4 className="footer-heading text-xs sm:text-sm font-semibold uppercase tracking-wider mb-4 text-white">Legal</h4>
-            <ul className="space-y-2.5" role="list">
-              <li><a href="/terms" className="footer-link text-sm text-gray-300 hover:text-white transition-colors duration-150">Terms of Service</a></li>
-            </ul>
-          </nav>
-
           {/* Contact / Social */}
           <address className="footer-contact" style={{ fontStyle: 'normal' }}>
             <h4 className="footer-heading text-xs sm:text-sm font-semibold uppercase tracking-wider mb-4 text-white">Connect</h4>
