@@ -117,15 +117,7 @@ export default function Header() {
                     Blog
                   </a>
                 </li>
-                <li>
-                  <a 
-                    href="/about" 
-                    className="nav-link px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 rounded-lg transition-colors"
-                    onClick={handleNavClick}
-                  >
-                    About
-                  </a>
-                </li>
+
                 <li>
                   <a 
                     href="/companies" 

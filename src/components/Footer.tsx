@@ -23,10 +23,8 @@ export default function Footer() {
           <nav className="footer-nav" aria-label="Resources">
             <h4 className="footer-heading text-xs sm:text-sm font-semibold uppercase tracking-wider mb-4 text-white">Resources</h4>
             <ul className="space-y-2.5" role="list">
-              <li><a href="/about" className="footer-link text-sm text-gray-300 hover:text-white transition-colors duration-150">About Us</a></li>
               <li><a href="/companies" className="footer-link text-sm text-gray-300 hover:text-white transition-colors duration-150">Browse Companies</a></li>
               <li><a href="/blog" className="footer-link text-sm text-gray-300 hover:text-white transition-colors duration-150">Remote Work Blog</a></li>
-              <li><a href="/faq" className="footer-link text-sm text-gray-300 hover:text-white transition-colors duration-150">FAQ</a></li>
             </ul>
           </nav>
 
@@ -35,8 +33,6 @@ export default function Footer() {
             <h4 className="footer-heading text-xs sm:text-sm font-semibold uppercase tracking-wider mb-4 text-white">Legal</h4>
             <ul className="space-y-2.5" role="list">
               <li><a href="/terms" className="footer-link text-sm text-gray-300 hover:text-white transition-colors duration-150">Terms of Service</a></li>
-              <li><a href="/privacy" className="footer-link text-sm text-gray-300 hover:text-white transition-colors duration-150">Privacy Policy</a></li>
-              <li><a href="/cookies" className="footer-link text-sm text-gray-300 hover:text-white transition-colors duration-150">Cookie Policy</a></li>
             </ul>
           </nav>
 
