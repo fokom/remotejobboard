@@ -259,7 +259,7 @@ export async function fetchUnverifiedJobsPaginated(params: {
 }
 
 export async function fetchUnverifiedSources(): Promise<string[]> {
-  const response = await fetch(`${API_BASE}/admin/jobs?status=unverified&limit=1`, {
+  const response = await fetch(`${API_BASE}/admin/jobs?status=unverified&limit=1000`, {
     headers: authHeaders(),
   });
 
