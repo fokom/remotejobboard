@@ -81,8 +81,8 @@ export async function GET(request: NextRequest) {
     if (action === 'audit') {
       const limit = Math.min(parseInt(searchParams.get('limit') || '50', 10), 100);
       const offset = parseInt(searchParams.get('offset') || '0', 10);
-      const entries = await AuditLogModel.findAll({ limit, offset });
-      return NextResponse.json({ entries });
+      const result = await AuditLogModel.findAll({ limit, offset });
+      return NextResponse.json({ entries: result.logs });
     }
 
     // Job sources
